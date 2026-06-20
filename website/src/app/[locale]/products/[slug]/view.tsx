@@ -1,0 +1,309 @@
+"use client";
+
+import { useTranslations, useLocale } from "next-intl";
+import { Link } from "@/i18n/routing";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import ProductImage from "@/components/products/product-image";
+import {
+  Minus, Plus, ShoppingCart, Star,
+  Check, ChevronLeft, ChevronRight,
+  AlertTriangle, Layers
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useCart } from "@/components/cart/cart-context";
+import type { DisplayProduct } from "@/lib/product";
+import { store } from "@/data";
+import { getEffectivePrice, normalizeDiscountPrice } from "@/lib/format-price";
+
+export default function ProductDetailPage({ product: initialProduct }: { product: DisplayProduct }) {
+  const t = useTranslations("Product");
+  const locale = useLocale();
+  const { addItem } = useCart();
+
+  const [product, setProduct] = useState(initialProduct);
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const [imgIndex, setImgIndex] = useState(0);
+
+  useEffect(() => {
+    setProduct(initialProduct);
+    setImgIndex(0);
+  }, [initialProduct]);
+
+  // Fallback: refresh images client-side if SSR/cache missed them
+  useEffect(() => {
+    if (initialProduct.images.length > 0) return;
+    const slug = initialProduct.code || String(initialProduct.id);
+    store.getProductByCode(slug).then((fresh) => {
+      if (fresh?.images?.length) {
+        setProduct((prev) => ({ ...prev, images: fresh.images }));
+      }
+    });
+  }, [initialProduct]);
+
+  const isRtl = locale === "ar";
+  const images = product.images.length ? product.images : [];
+  const currentImg = images[imgIndex];
+  const discount = normalizeDiscountPrice(product.discountPrice);
+  const displayPrice = getEffectivePrice(product);
+  const maxQty = Math.max(0, product.stock);
+  const stockLevel = product.inStock ? maxQty : 0;
+  const productName = isRtl ? product.nameAr || product.nameEn : product.nameEn;
+
+  const handleAddToCart = () => {
+    addItem({
+      id: product.id,
+      nameEn: product.nameEn,
+      nameAr: product.nameAr,
+      price: displayPrice,
+      categoryId: product.categoryId,
+      image: images[0],
+    });
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1500);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <nav className="mb-6 text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
+        <Link href="/" className="hover:text-foreground transition-colors">
+          {isRtl ? "الرئيسية" : "Home"}
+        </Link>
+        <span>/</span>
+        <Link href="/products" className="hover:text-foreground transition-colors">
+          {isRtl ? "المنتجات" : "Products"}
+        </Link>
+        {product.category && (
+          <>
+            <span>/</span>
+            <span className="text-foreground/70">
+              {isRtl ? product.category.nameAr : product.category.name}
+            </span>
+          </>
+        )}
+        {product.subcategory && (
+          <>
+            <span>/</span>
+            <span className="text-foreground/70">
+              {isRtl ? product.subcategory.nameAr : product.subcategory.name}
+            </span>
+          </>
+        )}
+        {product.itemType && (
+          <>
+            <span>/</span>
+            <span className="text-foreground/70">
+              {isRtl ? product.itemType.nameAr : product.itemType.name}
+            </span>
+          </>
+        )}
+        <span>/</span>
+        <span className="text-foreground font-medium truncate max-w-[200px]">{productName}</span>
+      </nav>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="aspect-square rounded-2xl bg-muted relative overflow-hidden border">
+            {currentImg ? (
+              <ProductImage
+                src={currentImg}
+                alt={productName}
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 600px"
+                priority={imgIndex === 0}
+              />
+            ) : (
+              <div className="flex size-full items-center justify-center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"
+                  className="size-28 text-muted-foreground/20">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <path d="M21 15l-5-5L5 21" />
+                </svg>
+              </div>
+            )}
+            <div className="absolute top-3 start-3 flex flex-col gap-1.5">
+              {product.badge === "SALE" && (
+                <span className="rounded-full bg-red-500 px-2.5 py-0.5 text-xs font-bold text-white">SALE</span>
+              )}
+              {product.badge === "NEW" && (
+                <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">NEW</span>
+              )}
+              {product.isPopular && (
+                <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">
+                  ⭐ {isRtl ? "شائع" : "Popular"}
+                </span>
+              )}
+            </div>
+          </div>
+          {images.length > 1 && (
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setImgIndex((i) => (i - 1 + images.length) % images.length)}
+                className="flex size-8 items-center justify-center rounded-full border hover:bg-muted transition-colors"
+                aria-label={isRtl ? "الصورة السابقة" : "Previous image"}
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <div className="flex gap-1">
+                {images.map((img, i) => (
+                  <button
+                    key={img}
+                    type="button"
+                    onClick={() => setImgIndex(i)}
+                    aria-label={`${isRtl ? "صورة" : "Image"} ${i + 1}`}
+                    className={`size-2 rounded-full transition-colors ${i === imgIndex ? "bg-primary" : "bg-muted-foreground/30"}`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setImgIndex((i) => (i + 1) % images.length)}
+                className="flex size-8 items-center justify-center rounded-full border hover:bg-muted transition-colors"
+                aria-label={isRtl ? "الصورة التالية" : "Next image"}
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-5">
+          <div>
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              {product.brand && <Badge variant="secondary">{product.brand}</Badge>}
+              <Badge variant="outline" className="font-mono text-xs">{product.code}</Badge>
+            </div>
+            <h1 className="text-2xl font-bold leading-tight">{productName}</h1>
+            {isRtl && product.nameEn !== product.nameAr && (
+              <p className="mt-1 text-sm text-muted-foreground">{product.nameEn}</p>
+            )}
+          </div>
+
+          {product.rating > 0 && (
+            <div className="flex items-center gap-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star
+                  key={i}
+                  className={`size-4 ${i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
+                />
+              ))}
+              <span className="ms-2 text-sm text-muted-foreground">{product.rating}</span>
+            </div>
+          )}
+
+          <div>
+            {discount ? (
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="text-3xl font-bold text-primary">
+                  EGP {discount.toLocaleString()}
+                </span>
+                <span className="text-lg text-muted-foreground line-through">
+                  EGP {product.priceRetail.toLocaleString()}
+                </span>
+                <Badge variant="destructive">
+                  {Math.round(((product.priceRetail - discount) / product.priceRetail) * 100)}% OFF
+                </Badge>
+              </div>
+            ) : (
+              <span className="text-3xl font-bold">EGP {product.priceRetail.toLocaleString()}</span>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {isRtl ? `وحدة القياس: ${product.unit}` : `Unit: ${product.unit}`}
+              {product.minQty > 1 && (
+                <span className="ms-3">{isRtl ? `الحد الأدنى: ${product.minQty}` : `Min. qty: ${product.minQty}`}</span>
+              )}
+            </p>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center gap-2">
+            <Layers className="size-4 text-muted-foreground" />
+            <span className="text-sm font-medium">{isRtl ? "المخزون:" : "Stock:"}</span>
+            {stockLevel === 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-600 border border-red-200">
+                <AlertTriangle className="size-3" />
+                {isRtl ? "نفد المخزون" : "Out of Stock"}
+              </span>
+            ) : stockLevel <= 5 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
+                ⚠️ {isRtl ? `باقي ${stockLevel} فقط` : `Only ${stockLevel} left`}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-bold text-green-700 border border-green-200">
+                ✓ {isRtl ? `${stockLevel} متوفر` : `${stockLevel} available`}
+              </span>
+            )}
+          </div>
+
+          {product.description && (
+            <div>
+              <h2 className="font-semibold mb-1.5 text-sm">{t("description")}</h2>
+              <p className="text-muted-foreground leading-relaxed text-sm">{product.description}</p>
+            </div>
+          )}
+
+          {product.inStock && maxQty > 0 ? (
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center rounded-full border overflow-hidden">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-none"
+                  onClick={() => setQuantity(Math.max(product.minQty || 1, quantity - 1))}
+                  disabled={quantity <= (product.minQty || 1)}
+                >
+                  <Minus className="size-4" />
+                </Button>
+                <span className="w-12 text-center text-sm font-bold">{quantity}</span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-none"
+                  onClick={() => setQuantity(Math.min(maxQty, quantity + 1))}
+                  disabled={quantity >= maxQty}
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </div>
+
+              <Button
+                size="lg"
+                className="flex-1 rounded-full min-w-[180px]"
+                onClick={handleAddToCart}
+                variant={added ? "secondary" : "default"}
+              >
+                {added ? (
+                  <>
+                    <Check className="size-4 me-2" />
+                    {isRtl ? "تمت الإضافة ✓" : "Added to Cart ✓"}
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="size-4 me-2" />
+                    {t("addToCart")} — EGP {(displayPrice * quantity).toLocaleString()}
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : (
+            <Button size="lg" className="rounded-full" disabled>
+              {t("outOfStock")}
+            </Button>
+          )}
+
+          {maxQty > 0 && maxQty < 999 && (
+            <p className="text-xs text-muted-foreground">
+              {isRtl ? `* الحد الأقصى للطلب: ${maxQty} قطعة` : `* Max order quantity: ${maxQty} units`}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

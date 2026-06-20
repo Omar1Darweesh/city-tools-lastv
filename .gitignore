@@ -1,0 +1,34 @@
+# Dependencies & builds
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Uploads & local data
+uploads/
+postgresql-data/
+backups/
+*.dump
+backup_automatic*.sql
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Legacy bundled server (do not commit)
+backend/CityTools-Server-0.0.1/
+backend/CityTools-Server*.zip
